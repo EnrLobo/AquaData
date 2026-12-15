@@ -39,17 +39,76 @@ function ChartTooltip({ active, payload, metric, lines, format }) {
   )
 }
 
+/**
+ * Marcador de ponto do gráfico. A forma (círculo = treino, triângulo = competição) distingue
+ * os dois tipos de registro sem depender só da cor (acessibilidade a daltonismo).
+ */
+function ShapeMarker({ cx, cy, shape, color, size = 3.5 }) {
+  if (cx == null || cy == null) return null
+  if (shape === 'triangle') {
+    const h = size * 1.8
+    const points = `${cx},${cy - h * 0.62} ${cx - size * 1.15},${cy + h * 0.38} ${
+      cx + size * 1.15
+    },${cy + h * 0.38}`
+    return <polygon points={points} fill={color} stroke={color} />
+  }
+  return <circle cx={cx} cy={cy} r={size} fill={color} stroke={color} />
+}
+
 function ValueDot({ cx, cy, payload }) {
   if (cx == null || cy == null || payload.value == null) return null
-  const color = payload.isCompetition ? COMPETITION_COLOR : 'var(--brand)'
-  return <circle cx={cx} cy={cy} r={payload.isCompetition ? 4.5 : 3} fill={color} stroke={color} />
+  const competition = Boolean(payload.isCompetition)
+  const color = competition ? COMPETITION_COLOR : 'var(--brand)'
+  return (
+    <ShapeMarker
+      cx={cx}
+      cy={cy}
+      shape={competition ? 'triangle' : 'circle'}
+      color={color}
+      size={competition ? 4 : 3}
+    />
+  )
+}
+
+// Marcador para as linhas de previsão (treino/competição), só quando a linha define uma forma
+function makeLineDot(line) {
+  if (!line.shape) return false
+  return ({ cx, cy, value }) => {
+    if (value == null) return null
+    return <ShapeMarker cx={cx} cy={cy} shape={line.shape} color={line.color} size={3} />
+  }
+}
+
+// Ícone usado na legenda: círculo ou triângulo, na cor da série
+function LegendShape({ shape, color }) {
+  if (shape === 'triangle') {
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-block size-0"
+        style={{
+          borderLeft: '5px solid transparent',
+          borderRight: '5px solid transparent',
+          borderBottom: `8px solid ${color}`,
+        }}
+      />
+    )
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-block size-2.5 rounded-full"
+      style={{ backgroundColor: color }}
+    />
+  )
 }
 
 /**
  * Gráfico de evolução.
  * - data: [{ x, label, detail?, value, isCompetition?, ...linhas extras }]
  * - trend: { start, end, first_index, last_index } (linha de tendência opcional)
- * - lines: linhas extras [{ dataKey, name, color, dashed }]
+ * - lines: linhas extras [{ dataKey, name, color, dashed, shape? }]
+ *   shape: 'circle' | 'triangle' — desenha um marcador na linha, além da cor/tracejado
  * - futureFrom: x a partir do qual os pontos são projeção (área "Previsão")
  * - format: formatação dos valores (padrão: decimal com metric.digits)
  */
@@ -140,7 +199,7 @@ export default function MetricChart({
                 stroke={l.color}
                 strokeWidth={2}
                 strokeDasharray={l.dashed ? '6 4' : undefined}
-                dot={false}
+                dot={makeLineDot(l)}
                 connectNulls
                 isAnimationActive={false}
               />
@@ -172,12 +231,12 @@ export default function MetricChart({
       {lines.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
           <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="inline-block size-2.5 rounded-full bg-brand" />
+            <LegendShape shape="circle" color="var(--brand)" />
             Treino real
           </li>
           {data.some((d) => d.isCompetition) && (
             <li className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="inline-block size-2.5 rounded-full bg-warning" />
+              <LegendShape shape="triangle" color={COMPETITION_COLOR} />
               Competição real
             </li>
           )}
@@ -188,6 +247,7 @@ export default function MetricChart({
                 className="inline-block w-4 border-t-2 border-dashed"
                 style={{ borderColor: l.color }}
               />
+              {l.shape && <LegendShape shape={l.shape} color={l.color} />}
               {l.name}
             </li>
           ))}

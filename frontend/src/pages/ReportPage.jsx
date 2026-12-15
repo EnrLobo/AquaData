@@ -59,12 +59,19 @@ const STATUS = {
 }
 
 const MODEL_LINES = {
-  training: { dataKey: 'model', name: 'Previsão para treino', color: 'var(--accent)', dashed: true },
+  training: {
+    dataKey: 'model',
+    name: 'Previsão para treino',
+    color: 'var(--accent)',
+    dashed: true,
+    shape: 'circle',
+  },
   competition: {
     dataKey: 'modelComp',
     name: 'Previsão para competição',
     color: 'var(--warning)',
     dashed: true,
+    shape: 'triangle',
   },
 }
 
